@@ -356,6 +356,7 @@ class MainWindow(QWidget):
         self.notice = QLabel(self.panel)
         self.notice.setObjectName("notice")
         self.notice.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.notice.setWordWrap(True)
         self.notice.setFont(theme.font(12, QFont.Weight.Medium))
         self.notice.hide()
 
@@ -705,10 +706,13 @@ class MainWindow(QWidget):
             return
         tool = paste_service.detect_injector()
         if tool is None:
+            status = paste_service.describe_paste_status()
+            logger.info("paste fallback: no backend (session=%s)", status.session_label)
             if card is not None:
                 card.flash_copied(True)
-            self._notify("Copied — press Ctrl+V to paste")
+            self._notify(paste_service.fallback_message(status))
             return
+        logger.info("paste: backend=%s", tool)
         target = self._previous_window
         self.hide_manager()
         QTimer.singleShot(self._paste_delay_ms, lambda: self._start_injection(tool, target))
@@ -740,7 +744,12 @@ class MainWindow(QWidget):
         if ok:
             self._notify("Pasted into active application")
         else:
-            self._notify("Copied — press Ctrl+V to paste")
+            logger.info("paste injection did not succeed, showing manual fallback")
+            self._notify(f"{paste_service.FALLBACK_MESSAGE} Automatic paste did not work.")
+
+    def paste_status(self) -> paste_service.PasteStatus:
+        """Session and paste backend details for the Settings window."""
+        return paste_service.describe_paste_status()
 
     def _delete_selected(self) -> None:
         if self._selected_id is None:
@@ -797,6 +806,7 @@ class MainWindow(QWidget):
     # ---------------------------------------------------------------- notice
     def _show_notice(self, text: str) -> None:
         self.notice.setText(text)
+        self.notice.setFixedWidth(min(self.panel.width() - 48, 380))
         self.notice.adjustSize()
         x = max(16, (self.panel.width() - self.notice.width()) // 2)
         y = self.panel.height() - self.notice.height() - 84

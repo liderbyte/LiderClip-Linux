@@ -382,7 +382,7 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(self.backend.copied, [("text", "fallback text")])
         self.assertEqual(called, [])
         self.assertTrue(self.window.isVisible())
-        self.assertEqual(self.window.notice.text(), "Copied — press Ctrl+V to paste")
+        self.assertTrue(self.window.notice.text().startswith("Copied — press Ctrl+V to paste manually."))
 
     def test_failed_injection_shows_fallback_not_success(self):
         self._capture("text", "blocked paste")
@@ -399,7 +399,8 @@ class WindowTests(unittest.TestCase):
         finally:
             paste_service.detect_injector = original_detect
             paste_service.inject_paste = original_inject
-        self.assertEqual(self.window.notice.text(), "Copied — press Ctrl+V to paste")
+        self.assertTrue(self.window.notice.text().startswith("Copied — press Ctrl+V to paste manually."))
+        self.assertIn("Automatic paste did not work", self.window.notice.text())
         self.assertNotIn("Pasted", self.window.notice.text())
 
     def test_copy_button_still_works_with_paste_button(self):
@@ -409,6 +410,35 @@ class WindowTests(unittest.TestCase):
         card.copy_btn.click()
         _APP.processEvents()
         self.assertEqual(self.backend.copied, [("text", "copy still works")])
+
+    def test_settings_shows_paste_backend_status(self):
+        self.window.open_settings()
+        _APP.processEvents()
+        dialog = self.window._settings_dialog
+        status = self.window.paste_status()
+        self.assertEqual(dialog.paste_session_value.text(), status.session_label)
+        self.assertIn(dialog.paste_available_value.text(), ("Available", "Not available"))
+        self.assertTrue(dialog.paste_backend_value.text())
+        self.assertTrue(dialog.paste_missing_value.text())
+        self.assertTrue(dialog.paste_hint_value.text())
+        dialog.close()
+
+    def test_paste_stays_in_window_and_reports_status_when_backend_missing(self):
+        self._capture("text", "status text")
+        card = list(self.window._cards.values())[0]
+        original_detect = paste_service.detect_injector
+        paste_service.detect_injector = lambda: None
+        try:
+            self.window.show_manager()
+            _APP.processEvents()
+            card.paste_btn.click()
+            _APP.processEvents()
+        finally:
+            paste_service.detect_injector = original_detect
+        self.assertEqual(self.backend.copied, [("text", "status text")])
+        self.assertTrue(self.window.isVisible())
+        self.assertFalse(self.window.notice.text().startswith("Pasted"))
+        self.assertIn("manually", self.window.notice.text())
 
     def test_settings_dialog_opens_and_applies(self):
         self.window.open_settings()

@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from services import autostart
+from services import autostart, paste as paste_service
 from settings.settings import (
     APP_NAME,
     APP_VERSION,
@@ -112,6 +112,7 @@ class SettingsDialog(QDialog):
 
         self._build_general_section()
         self._build_appearance_section()
+        self._build_paste_section()
         self._build_shortcuts_section()
         self._build_privacy_section()
         self._build_about_section()
@@ -214,6 +215,46 @@ class SettingsDialog(QDialog):
         self.timestamps_switch = ToggleSwitch()
         self.timestamps_switch.toggled.connect(self._on_timestamps_toggled)
         box.addWidget(self._row("Show timestamps", "Show when each item was copied", self.timestamps_switch))
+
+    # ---------------------------------------------------------------- paste
+    def _build_paste_section(self) -> None:
+        box = self._section("PASTE")
+        self.paste_session_value = self._status_value_label()
+        self.paste_available_value = self._status_value_label()
+        self.paste_backend_value = self._status_value_label()
+        self.paste_missing_value = self._status_value_label()
+        box.addWidget(
+            self._row("Detected session", "Display server and desktop", self.paste_session_value)
+        )
+        box.addWidget(
+            self._row(
+                "Automatic paste",
+                "Sends Ctrl+V to the previous app when you click Paste",
+                self.paste_available_value,
+            )
+        )
+        box.addWidget(
+            self._row("Active paste backend", "Tool used for automatic paste", self.paste_backend_value)
+        )
+        box.addWidget(
+            self._row(
+                "Missing dependencies",
+                "Tools needed for automatic paste",
+                self.paste_missing_value,
+            )
+        )
+        self.paste_hint_value = QLabel("")
+        self.paste_hint_value.setObjectName("settingHint")
+        self.paste_hint_value.setFont(theme.font(11))
+        self.paste_hint_value.setWordWrap(True)
+        box.addWidget(self.paste_hint_value)
+
+    def _status_value_label(self) -> QLabel:
+        label = QLabel("")
+        label.setObjectName("statusText")
+        label.setFont(theme.font(12))
+        label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        return label
 
     # ------------------------------------------------------------ shortcuts
     def _build_shortcuts_section(self) -> None:
@@ -353,6 +394,25 @@ class SettingsDialog(QDialog):
             self.excluded_edit.blockSignals(False)
         self._loading = False
         self._refresh_hotkey_status()
+        self._update_paste_status()
+
+    def _update_paste_status(self) -> None:
+        status = self._window.paste_status()
+        pal = theme.palette()
+        self.paste_session_value.setText(status.session_label)
+        self.paste_available_value.setText("Available" if status.available else "Not available")
+        self.paste_available_value.setStyleSheet(
+            f"color: {pal['accent'] if status.available else '#FFB020'}; font-size: 12px;"
+        )
+        self.paste_backend_value.setText(status.backend or "None (manual Ctrl+V)")
+        self.paste_missing_value.setText(", ".join(status.missing) if status.missing else "None")
+        if status.available:
+            self.paste_hint_value.setText(
+                "Automatic paste is ready. If the text does not appear, press Ctrl+V manually."
+            )
+        else:
+            parts = [part for part in (status.detail, status.hint) if part]
+            self.paste_hint_value.setText(" ".join(parts))
 
     def _refresh_hotkey_status(self) -> None:
         QTimer.singleShot(350, self._update_hotkey_status)
@@ -420,6 +480,7 @@ class SettingsDialog(QDialog):
         pal = theme.palette()
         self.close_btn.set_icon("x", pal["textSecondary"])
         self._update_hotkey_status()
+        self._update_paste_status()
 
     def _on_timestamps_toggled(self, checked: bool) -> None:
         if self._loading:

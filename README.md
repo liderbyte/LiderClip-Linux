@@ -39,7 +39,7 @@
 Plain text · URLs and links · images · code snippets · file paths. Each type has its own icon and can be filtered with the category selector.
 
 **Cards**
-Every card shows a preview, a type icon, the type label, an optional timestamp, a pin button, a paste button and a copy button. Click the copy button (or double-click the card) to put the content back on the system clipboard. Hover a text card to see the pin and paste buttons. Click **Paste** to put the exact item text on the clipboard, hide LiderClip, return focus to the previous application and send `Ctrl+V` there. The paste button is not shown for image cards. Rounded, minimal, dark design with a subtle blue accent (AMOLED Black is the default theme).
+Every card shows a preview, a type icon, the type label, an optional timestamp, a pin button, a paste button and a copy button. Click the copy button (or double-click the card) to put the content back on the system clipboard. Hover a text card to see the pin and paste buttons. Click **Paste** to put the exact item text on the clipboard, hide LiderClip, return focus to the previous application and send `Ctrl+V` there. If no usable paste backend exists, or the backend fails, LiderClip keeps the text on the clipboard and shows a clear manual-paste message instead of claiming success. The paste button is not shown for image cards. Rounded, minimal, dark design with a subtle blue accent (AMOLED Black is the default theme).
 
 **Keyboard shortcuts**
 
@@ -62,6 +62,7 @@ All five shortcuts can be changed in **Settings → Keyboard shortcuts**. Click 
 - Theme: AMOLED Black (default), Dark, Light
 - Show / hide timestamps
 - Keyboard shortcut configuration
+- Paste status: detected session, active backend, availability, missing dependencies and setup help
 - Privacy: save copied images, excluded applications list, clear all history
 - About LiderClip
 
@@ -84,7 +85,13 @@ All five shortcuts can be changed in **Settings → Keyboard shortcuts**. Click 
   - X11: `xclip` (preferred) or `xsel`
   - Wayland: `wl-clipboard` (`wl-copy` / `wl-paste`)
 - Optional: `xdotool` (X11): reads the active window for excluded applications and sends `Ctrl+V` for the Paste button.
-- Optional input tools for Paste on Wayland: `wtype` on wlroots compositors (Sway, Hyprland and others), or `dotool` / `ydotool` when they are installed and usable.
+- Optional input tools for automatic Paste on Wayland (install only what your desktop allows):
+  - `wtype`: Sway, Hyprland and other wlroots-based compositors (GNOME and KDE block it).
+  - `dotool`: alternative for the same compositors.
+  - `kdotool`: KDE Plasma (uses KWin scripting).
+  - `ydotool`: any Wayland desktop, but only when `ydotoold` is running and your user can write to its socket (`/run/ydotoold.sock` or `/tmp/.ydotool_socket`). This needs uinput access, which you must configure yourself.
+
+LiderClip never asks for root and never changes system permissions or udev rules.
 
 Install clipboard tools with your package manager:
 
@@ -179,7 +186,7 @@ liderclip --version       print the version
 
   The Settings window shows this hint on Wayland. On KDE Plasma, GNOME, XFCE and most compositors this creates a working global shortcut for opening LiderClip.
 - `xclip` and `xdotool` only see XWayland windows, so excluded applications are most reliable on X11.
-- **Paste on Wayland:** automatic `Ctrl+V` injection is only attempted with tools the compositor allows. GNOME, KDE Plasma and similar desktops block synthetic input by default, so LiderClip does not try there. When no usable tool exists, the Paste button copies the text and shows "Copied — press Ctrl+V to paste". LiderClip never asks for root and never changes udev permissions.
+- **Paste on Wayland:** LiderClip detects the session and desktop, then picks the best tool the compositor allows. GNOME and KDE Plasma block `wtype` and `dotool`, so LiderClip does not try them there. On KDE it can use `kdotool`. On any Wayland desktop it can use `ydotool` when the daemon socket is ready. On Sway, Hyprland and other wlroots-based compositors it prefers `wtype`, then `dotool`, then `ydotool`. Wayland does not let normal apps query the focused window, so LiderClip relies on the compositor to return focus when it hides. When no usable tool exists, or injection fails, the Paste button keeps the text on the clipboard and shows "Copied — press Ctrl+V to paste manually" with the reason. **Settings → Paste** shows the detected session, active backend, missing dependencies and setup help. See `docs/PASTE_TESTING.md` for a manual test guide.
 
 ---
 
@@ -216,7 +223,7 @@ services/
   autostart.py           XDG autostart entry
   desktop.py             Session detection, active window class, excluded app matching
   hotkeys.py             Global shortcuts (X11 XGrabKey through ctypes / libX11)
-  paste.py               Paste into the previous app (xdotool / wtype / dotool / ydotool)
+  paste.py               Session detection and paste backends (xdotool / wtype / dotool / ydotool / kdotool)
   single_instance.py     Single instance communication (Linux abstract socket)
 ui/
   window.py              Main window (header, search, cards list, categories, footer)
@@ -235,7 +242,8 @@ tests/
   test_detector.py       Content detection
   test_settings.py       Settings and shortcut parsing
   test_clipboard.py      Monitor worker, dedupe, suppression, images
-  test_window.py         Headless UI behaviour (cards, copy, delete, filters, dialog)
+  test_window.py         Headless UI behaviour (cards, copy, delete, filters, dialog, paste)
+  test_paste.py          Mocked paste session detection, backend selection and injection
 tools/
   make_assets.py         Regenerates images and icons from logo.png
 packaging/
@@ -271,6 +279,7 @@ python3 tools/make_assets.py       # regenerate logo-icon.png and icon sizes fro
 ## Troubleshooting
 
 - **"Could not copy. Install xclip (X11) or wl-clipboard (Wayland)."** Install the clipboard tool for your session (see Requirements).
+- **Paste button copies but does not paste automatically.** Open **Settings → Paste** to see the detected session, active backend and missing tools. On GNOME and KDE Wayland, `wtype` and `dotool` do not work by design. On Sway, Hyprland and other wlroots compositors install `wtype`. On KDE install `kdotool`. For `ydotool`, make sure `ydotoold` is running and `YDOTOOL_SOCKET` points to a writable socket. See `docs/PASTE_TESTING.md`.
 - **Global shortcut does not open LiderClip.** Another application may already use `Ctrl + Shift + V`. Change the shortcut in Settings → Keyboard shortcuts.
 - **Window does not appear.** LiderClip may be hidden in the tray or started minimized. Run `liderclip --toggle` or click the tray icon.
 - **History disappeared.** Check the log at `~/.local/share/liderclip/logs/liderclip.log`. If the database was corrupted, the old file is kept as `history.db.corrupt-*` next to the new one.
