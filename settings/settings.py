@@ -64,7 +64,7 @@ class Settings:
         self.max_items: int = 500
         self.autostart: bool = False
         self.start_minimized: bool = False
-        self.theme: str = "dark"
+        self.theme: str = "amoled"
         # History cleanup
         self.auto_clear_days: int = 0  # 0 = never
         self.clear_on_exit: bool = False

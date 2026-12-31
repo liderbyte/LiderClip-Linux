@@ -137,6 +137,13 @@ def _clipboard(p: QPainter) -> None:
     _polyline(p, (9.5, 14.5), (14.5, 14.5))
 
 
+def _paste(p: QPainter) -> None:
+    p.drawRoundedRect(QRectF(6, 4.5, 12, 16.5), 2.2, 2.2)
+    p.drawRoundedRect(QRectF(9, 2.5, 6, 3.6), 1.3, 1.3)
+    _polyline(p, (12, 10), (12, 16.5))
+    _polyline(p, (9.3, 13.8), (12, 16.5), (14.7, 13.8))
+
+
 def _x(p: QPainter) -> None:
     _polyline(p, (6, 6), (18, 18))
     _polyline(p, (18, 6), (6, 18))
@@ -245,6 +252,7 @@ _DRAWERS = {
     "code": _code,
     "folder": _folder,
     "clipboard": _clipboard,
+    "paste": _paste,
     "x": _x,
     "trash": _trash,
     "shield": _shield,

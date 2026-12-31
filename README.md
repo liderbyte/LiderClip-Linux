@@ -39,7 +39,7 @@
 Plain text · URLs and links · images · code snippets · file paths. Each type has its own icon and can be filtered with the category selector.
 
 **Cards**
-Every card shows a preview, a type icon, the type label, an optional timestamp, a pin button and a copy button. Click the copy button (or double-click the card) to put the content back on the system clipboard. Rounded, minimal, dark design with a subtle blue accent.
+Every card shows a preview, a type icon, the type label, an optional timestamp, a pin button, a paste button and a copy button. Click the copy button (or double-click the card) to put the content back on the system clipboard. Hover a text card to see the pin and paste buttons. Click **Paste** to put the exact item text on the clipboard, hide LiderClip, return focus to the previous application and send `Ctrl+V` there. The paste button is not shown for image cards. Rounded, minimal, dark design with a subtle blue accent (AMOLED Black is the default theme).
 
 **Keyboard shortcuts**
 
@@ -59,7 +59,7 @@ All five shortcuts can be changed in **Settings → Keyboard shortcuts**. Click 
 - Maximum history items
 - Automatic history cleanup (delete items older than N days)
 - Clear history on exit
-- Theme: Dark, AMOLED Black, Light
+- Theme: AMOLED Black (default), Dark, Light
 - Show / hide timestamps
 - Keyboard shortcut configuration
 - Privacy: save copied images, excluded applications list, clear all history
@@ -83,7 +83,8 @@ All five shortcuts can be changed in **Settings → Keyboard shortcuts**. Click 
 - A clipboard tool for your session:
   - X11: `xclip` (preferred) or `xsel`
   - Wayland: `wl-clipboard` (`wl-copy` / `wl-paste`)
-- Optional: `xdotool` (used to read the active window for excluded applications).
+- Optional: `xdotool` (X11): reads the active window for excluded applications and sends `Ctrl+V` for the Paste button.
+- Optional input tools for Paste on Wayland: `wtype` on wlroots compositors (Sway, Hyprland and others), or `dotool` / `ydotool` when they are installed and usable.
 
 Install clipboard tools with your package manager:
 
@@ -153,7 +154,7 @@ The AppImage build script bundles PySide6-Essentials inside the AppDir and downl
 1. Start LiderClip. It runs in the system tray.
 2. Copy something in any application.
 3. Press `Ctrl + Shift + V` to open the clipboard manager.
-4. Type to search, pick a category, click a card to select it, click the copy button to copy it back.
+4. Type to search, pick a category, click a card to select it, click the copy button to copy it back, or hover a text card and click the paste button to paste it into the previous application.
 5. Press `Escape` or `Ctrl + Shift + V` again to hide the window.
 
 Command line options:
@@ -178,6 +179,7 @@ liderclip --version       print the version
 
   The Settings window shows this hint on Wayland. On KDE Plasma, GNOME, XFCE and most compositors this creates a working global shortcut for opening LiderClip.
 - `xclip` and `xdotool` only see XWayland windows, so excluded applications are most reliable on X11.
+- **Paste on Wayland:** automatic `Ctrl+V` injection is only attempted with tools the compositor allows. GNOME, KDE Plasma and similar desktops block synthetic input by default, so LiderClip does not try there. When no usable tool exists, the Paste button copies the text and shows "Copied — press Ctrl+V to paste". LiderClip never asks for root and never changes udev permissions.
 
 ---
 
@@ -214,13 +216,14 @@ services/
   autostart.py           XDG autostart entry
   desktop.py             Session detection, active window class, excluded app matching
   hotkeys.py             Global shortcuts (X11 XGrabKey through ctypes / libX11)
+  paste.py               Paste into the previous app (xdotool / wtype / dotool / ydotool)
   single_instance.py     Single instance communication (Linux abstract socket)
 ui/
   window.py              Main window (header, search, cards list, categories, footer)
   settings_dialog.py     Settings window
   widgets.py             Clipboard card, toggle switch, icon button, elided label
   icons.py               Lucide-style vector icons drawn with QPainter
-  theme.py               Dark / AMOLED / Light themes and stylesheet
+  theme.py               AMOLED Black (default) / Dark / Light themes and stylesheet
 settings/
   settings.py            JSON settings, defaults and validation
 assets/

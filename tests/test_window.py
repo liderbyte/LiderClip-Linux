@@ -3,6 +3,7 @@
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -15,13 +16,14 @@ os.environ["XDG_CONFIG_HOME"] = os.path.join(_TMP.name, "config")
 os.environ["XDG_DATA_HOME"] = os.path.join(_TMP.name, "data")
 os.environ["XDG_CACHE_HOME"] = os.path.join(_TMP.name, "cache")
 
-from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, Qt  # noqa: E402
-from PySide6.QtGui import QColor, QImage, QKeyEvent  # noqa: E402
+from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QPointF, Qt  # noqa: E402
+from PySide6.QtGui import QColor, QEnterEvent, QImage, QKeyEvent  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from core.clipboard import BaseBackend, ClipboardMonitor  # noqa: E402
+from core.clipboard import BaseBackend, ClipboardMonitor, payload_hash  # noqa: E402
 from database import Database  # noqa: E402
 from settings.settings import Settings  # noqa: E402
+from services import paste as paste_service  # noqa: E402
 from ui import theme  # noqa: E402
 from ui.window import MainWindow  # noqa: E402
 
@@ -46,6 +48,27 @@ def send_key(widget, key, modifiers=Qt.KeyboardModifier.NoModifier):
     event = QKeyEvent(QEvent.Type.KeyPress, key, modifiers)
     QApplication.sendEvent(widget, event)
     _APP.processEvents()
+
+
+def hover(card, inside=True):
+    if inside:
+        point = QPointF(10, 10)
+        event = QEnterEvent(point, point, point)
+        card.enterEvent(event)
+    else:
+        card.leaveEvent(QEvent(QEvent.Type.Leave))
+    _APP.processEvents()
+
+
+def wait_until(predicate, timeout=2.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        _APP.processEvents()
+        if predicate():
+            return True
+        time.sleep(0.01)
+    _APP.processEvents()
+    return predicate()
 
 
 class FakeBackend(BaseBackend):
@@ -77,6 +100,7 @@ class WindowTests(unittest.TestCase):
         self.monitor = ClipboardMonitor(self.backend)
         theme.apply_theme(_APP, self.settings.theme)
         self.window = MainWindow(self.db, self.settings, self.backend, self.monitor)
+        self.window._paste_delay_ms = 0
 
     def tearDown(self):
         self.window.shutdown()
@@ -230,6 +254,161 @@ class WindowTests(unittest.TestCase):
             _APP.processEvents()
             self.assertEqual(theme.current_theme(), name)
         self.assertEqual(theme.current_theme(), "dark")
+
+    def test_default_theme_is_amoled(self):
+        fresh = Settings(Path(self.tmp.name) / "fresh-settings.json")
+        self.assertEqual(fresh.theme, "amoled")
+        self.assertEqual(theme.palette("amoled")["panelBottom"], "rgba(0, 0, 0, 255)")
+
+    def test_settings_selector_shows_amoled_black(self):
+        self.window.open_settings()
+        _APP.processEvents()
+        dialog = self.window._settings_dialog
+        self.assertEqual(dialog.theme_combo.currentData(), "amoled")
+        self.assertEqual(dialog.theme_combo.currentText(), "AMOLED Black")
+        labels = [dialog.theme_combo.itemText(i) for i in range(dialog.theme_combo.count())]
+        self.assertEqual(labels, ["Dark", "AMOLED Black", "Light"])
+        dialog.close()
+
+    # ----------------------------------------------------------- hover paste
+    def test_paste_button_hidden_initially(self):
+        self._capture("text", "paste me")
+        card = list(self.window._cards.values())[0]
+        self.assertIsNotNone(card.paste_btn)
+        self.assertTrue(card.paste_btn.isHidden())
+        self.assertEqual(card.paste_btn.toolTip(), "Paste into active application")
+
+    def test_paste_button_visible_on_hover_and_hidden_on_leave(self):
+        self._capture("text", "hover me")
+        card = list(self.window._cards.values())[0]
+        hover(card, True)
+        self.assertFalse(card.paste_btn.isHidden())
+        self.assertFalse(card.pin_btn.isHidden())
+        hover(card, False)
+        self.assertTrue(card.paste_btn.isHidden())
+        self.assertTrue(card.pin_btn.isHidden())
+
+    def test_pinned_card_keeps_pin_visible_after_leave(self):
+        self._capture("text", "pinned item")
+        item = self.window._items[0]
+        card = self.window._cards[item.id]
+        hover(card, True)
+        card.pin_btn.click()
+        _APP.processEvents()
+        card = self.window._cards[item.id]
+        self.assertTrue(self.db.get(item.id).pinned)
+        hover(card, True)
+        hover(card, False)
+        self.assertFalse(card.pin_btn.isHidden())
+        self.assertTrue(card.paste_btn.isHidden())
+
+    def test_image_card_has_no_paste_button(self):
+        self._capture("image", PNG_BYTES)
+        card = list(self.window._cards.values())[0]
+        self.assertIsNone(card.paste_btn)
+        hover(card, True)
+        self.assertFalse(card.copy_btn.isHidden())
+
+    def test_paste_copies_exact_text_and_suppresses_monitor(self):
+        exact = "line one\n  line two with spaces  "
+        self._capture("text", exact)
+        card = list(self.window._cards.values())[0]
+        self.assertEqual(card.item.content, exact)
+        calls = []
+        original_detect = paste_service.detect_injector
+        original_inject = paste_service.inject_paste
+        paste_service.detect_injector = lambda: "xdotool"
+        paste_service.inject_paste = lambda tool, target="": calls.append((tool, target)) or True
+        try:
+            self.window.show_manager()
+            _APP.processEvents()
+            card.paste_btn.click()
+            self.assertTrue(
+                wait_until(lambda: len(calls) == 1 and self.window.notice.text() != "")
+            )
+        finally:
+            paste_service.detect_injector = original_detect
+            paste_service.inject_paste = original_inject
+        self.assertEqual(self.backend.copied, [("text", exact)])
+        self.assertIn(payload_hash("text", exact), self.monitor._suppressed)
+        self.assertEqual(calls[0][0], "xdotool")
+        self.assertFalse(self.window.isVisible())
+        self.assertTrue(self.window._last_paste_hidden)
+        self.assertEqual(self.window.notice.text(), "Pasted into active application")
+
+    def test_window_hides_before_injection_runs(self):
+        self._capture("text", "hide first")
+        card = list(self.window._cards.values())[0]
+        seen = []
+        original_detect = paste_service.detect_injector
+        original_inject = paste_service.inject_paste
+        paste_service.detect_injector = lambda: "xdotool"
+
+        def fake_inject(tool, target=""):
+            seen.append(self.window.isVisible())
+            return True
+
+        paste_service.inject_paste = fake_inject
+        try:
+            self.window.show_manager()
+            _APP.processEvents()
+            self.assertTrue(self.window.isVisible())
+            card.paste_btn.click()
+            # Hidden synchronously before the delayed injection is scheduled.
+            self.assertFalse(self.window.isVisible())
+            self.assertTrue(wait_until(lambda: len(seen) == 1))
+        finally:
+            paste_service.detect_injector = original_detect
+            paste_service.inject_paste = original_inject
+        self.assertEqual(seen, [False])
+        self.assertTrue(self.window._last_paste_hidden)
+
+    def test_paste_without_injector_shows_truthful_fallback(self):
+        self._capture("text", "fallback text")
+        card = list(self.window._cards.values())[0]
+        original_detect = paste_service.detect_injector
+        original_inject = paste_service.inject_paste
+        called = []
+        paste_service.detect_injector = lambda: None
+        paste_service.inject_paste = lambda *a, **k: called.append(1) or True
+        try:
+            self.window.show_manager()
+            _APP.processEvents()
+            card.paste_btn.click()
+            _APP.processEvents()
+        finally:
+            paste_service.detect_injector = original_detect
+            paste_service.inject_paste = original_inject
+        self.assertEqual(self.backend.copied, [("text", "fallback text")])
+        self.assertEqual(called, [])
+        self.assertTrue(self.window.isVisible())
+        self.assertEqual(self.window.notice.text(), "Copied — press Ctrl+V to paste")
+
+    def test_failed_injection_shows_fallback_not_success(self):
+        self._capture("text", "blocked paste")
+        card = list(self.window._cards.values())[0]
+        original_detect = paste_service.detect_injector
+        original_inject = paste_service.inject_paste
+        paste_service.detect_injector = lambda: "xdotool"
+        paste_service.inject_paste = lambda tool, target="": False
+        try:
+            self.window.show_manager()
+            _APP.processEvents()
+            card.paste_btn.click()
+            self.assertTrue(wait_until(lambda: self.window.notice.text() != ""))
+        finally:
+            paste_service.detect_injector = original_detect
+            paste_service.inject_paste = original_inject
+        self.assertEqual(self.window.notice.text(), "Copied — press Ctrl+V to paste")
+        self.assertNotIn("Pasted", self.window.notice.text())
+
+    def test_copy_button_still_works_with_paste_button(self):
+        self._capture("text", "copy still works")
+        card = list(self.window._cards.values())[0]
+        hover(card, True)
+        card.copy_btn.click()
+        _APP.processEvents()
+        self.assertEqual(self.backend.copied, [("text", "copy still works")])
 
     def test_settings_dialog_opens_and_applies(self):
         self.window.open_settings()

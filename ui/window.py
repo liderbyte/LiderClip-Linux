@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import threading
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, QTimer, Signal
@@ -28,6 +29,7 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QSizePolicy,
     QStackedWidget,
+    QSystemTrayIcon,
     QVBoxLayout,
     QWidget,
 )
@@ -36,6 +38,7 @@ from core import detector
 from core.clipboard import BaseBackend, ClipboardMonitor
 from core.models import ALL_KINDS, KIND_IMAGE, KIND_LABELS, ClipboardItem
 from database import Database
+from services import paste as paste_service
 from services.desktop import active_window_class, app_matches_excluded
 from services.hotkeys import HotkeyManager
 from settings.settings import APP_NAME, Settings, data_dir
@@ -55,6 +58,7 @@ class _Bridge(QObject):
 
     hotkey = Signal(str)
     hotkey_failed = Signal(str)
+    paste_finished = Signal(bool)
 
 
 class CategoryButton(QPushButton):
@@ -132,6 +136,10 @@ class MainWindow(QWidget):
         self._notice_timer = QTimer(self)
         self._notice_timer.setSingleShot(True)
         self._notice_timer.timeout.connect(self._hide_notice)
+        self._tray: QSystemTrayIcon | None = None
+        self._previous_window = ""
+        self._paste_delay_ms = paste_service.PASTE_DELAY_MS
+        self._last_paste_hidden = True
 
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
@@ -157,6 +165,7 @@ class MainWindow(QWidget):
         self._bridge = _Bridge(self)
         self._bridge.hotkey.connect(self._on_hotkey)
         self._bridge.hotkey_failed.connect(self._on_hotkey_failed)
+        self._bridge.paste_finished.connect(self._on_paste_finished)
         self._hotkeys = HotkeyManager(self._bridge.hotkey.emit, self._bridge.hotkey_failed.emit)
 
         if self.monitor is not None:
@@ -403,6 +412,8 @@ class MainWindow(QWidget):
         self.move(x, y)
 
     def show_manager(self) -> None:
+        if not self.isVisible():
+            self._previous_window = paste_service.remember_active_window()
         self._reposition()
         self.showNormal()
         self.raise_()
@@ -563,6 +574,7 @@ class MainWindow(QWidget):
                 card = ClipboardCard(item, self.settings.show_timestamps, self.list_content)
                 card.copy_requested.connect(self._copy_item)
                 card.pin_requested.connect(self._toggle_pin)
+                card.paste_requested.connect(self._paste_item)
                 card.selected.connect(self._on_card_selected)
                 self.list_layout.insertWidget(insert_at, card)
                 insert_at += 1
@@ -671,6 +683,65 @@ class MainWindow(QWidget):
         if card is not None:
             self._copy_item(card.item)
 
+    # ------------------------------------------------------------------ paste
+    def _paste_item(self, item: ClipboardItem) -> None:
+        """Copy the exact item text, hide, then send Ctrl+V to the previous app."""
+        if item.kind == KIND_IMAGE:
+            # Image paste injection is not supported; plain copy still works.
+            self._copy_item(item)
+            return
+        card = self._cards.get(item.id)
+        text = item.content
+        try:
+            if self.monitor is not None:
+                self.monitor.suppress("text", text)
+            copied = self.backend.copy_text(text)
+        except OSError:
+            copied = False
+        if not copied:
+            if card is not None:
+                card.flash_copied(False)
+            self._show_notice("Could not copy. Install xclip (X11) or wl-clipboard (Wayland).")
+            return
+        tool = paste_service.detect_injector()
+        if tool is None:
+            if card is not None:
+                card.flash_copied(True)
+            self._notify("Copied — press Ctrl+V to paste")
+            return
+        target = self._previous_window
+        self.hide_manager()
+        QTimer.singleShot(self._paste_delay_ms, lambda: self._start_injection(tool, target))
+
+    def _start_injection(self, tool: str, target: str) -> None:
+        if not self._alive:
+            return
+        self._last_paste_hidden = not self.isVisible()
+        worker = threading.Thread(
+            target=self._inject_worker, args=(tool, target), name="liderclip-paste", daemon=True
+        )
+        worker.start()
+
+    def _inject_worker(self, tool: str, target: str) -> None:
+        ok = False
+        try:
+            ok = paste_service.inject_paste(tool, target)
+        except Exception:
+            logger.exception("paste injection failed")
+            ok = False
+        if not self._alive:
+            return
+        try:
+            self._bridge.paste_finished.emit(ok)
+        except RuntimeError:
+            pass
+
+    def _on_paste_finished(self, ok: bool) -> None:
+        if ok:
+            self._notify("Pasted into active application")
+        else:
+            self._notify("Copied — press Ctrl+V to paste")
+
     def _delete_selected(self) -> None:
         if self._selected_id is None:
             return
@@ -736,6 +807,17 @@ class MainWindow(QWidget):
 
     def _hide_notice(self) -> None:
         self.notice.hide()
+
+    def _notify(self, text: str) -> None:
+        """Show a notice; use the tray bubble when the window is hidden."""
+        self._show_notice(text)
+        if not self.isVisible() and self._tray is not None:
+            try:
+                self._tray.showMessage(
+                    APP_NAME, text, QSystemTrayIcon.MessageIcon.Information, 2400
+                )
+            except Exception:
+                pass
 
     # -------------------------------------------------------------- settings
     def apply_settings(self, initial: bool = False) -> None:

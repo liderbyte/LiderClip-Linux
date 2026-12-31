@@ -17,7 +17,7 @@ class SettingsTests(unittest.TestCase):
     def test_defaults(self):
         s = Settings(self.path)
         self.assertEqual(s.max_items, 500)
-        self.assertEqual(s.theme, "dark")
+        self.assertEqual(s.theme, "amoled")
         self.assertFalse(s.autostart)
         self.assertFalse(s.clear_on_exit)
         self.assertEqual(s.auto_clear_days, 0)
@@ -63,10 +63,17 @@ class SettingsTests(unittest.TestCase):
         )
         s = Settings(self.path)
         self.assertEqual(s.max_items, 500)
-        self.assertEqual(s.theme, "dark")
+        self.assertEqual(s.theme, "amoled")
         self.assertEqual(s.auto_clear_days, 0)
         self.assertEqual(s.excluded_apps, [])
         self.assertEqual(s.shortcuts, DEFAULT_SHORTCUTS)
+
+    def test_saved_theme_is_preserved(self):
+        for theme_name in ("dark", "light", "amoled"):
+            self.path.write_text(json.dumps({"theme": theme_name}), encoding="utf-8")
+            s = Settings(self.path)
+            self.assertEqual(s.theme, theme_name)
+            self.assertEqual(json.loads(self.path.read_text())["theme"], theme_name)
 
     def test_broken_json_uses_defaults(self):
         self.path.write_text("{broken json", encoding="utf-8")

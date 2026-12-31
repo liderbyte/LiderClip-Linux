@@ -119,13 +119,13 @@ _PALETTES: dict[str, dict[str, str]] = {
     },
 }
 
-_current_theme = "dark"
+_current_theme = "amoled"
 
 FONT_FAMILIES = ["Inter", "SF Pro Display", "Cantarell", "Noto Sans", "Ubuntu", "Liberation Sans", "DejaVu Sans"]
 
 
 def palette(theme: str | None = None) -> dict[str, str]:
-    return _PALETTES.get(theme or _current_theme, _PALETTES["dark"])
+    return _PALETTES.get(theme or _current_theme, _PALETTES["amoled"])
 
 
 def current_theme() -> str:
@@ -241,6 +241,13 @@ QPushButton#pinBtn {
 }
 QPushButton#pinBtn:hover { background-color: %(hoverBg)s; }
 QPushButton#pinBtn[pinned="true"] { background-color: %(accentSoft)s; }
+QPushButton#pasteBtn {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 14px;
+}
+QPushButton#pasteBtn:hover { background-color: %(hoverBg)s; border: 1px solid %(accent)s; }
+QPushButton#pasteBtn:pressed { background-color: %(accentSoft)s; }
 QPushButton#categoryBtn {
     background-color: %(pillBg)s;
     border: 1px solid %(cardBorder)s;

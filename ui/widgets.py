@@ -225,6 +225,7 @@ class ClipboardCard(QFrame):
 
     copy_requested = Signal(object)
     pin_requested = Signal(object)
+    paste_requested = Signal(object)
     selected = Signal(object, object)
 
     def __init__(self, item: ClipboardItem, show_timestamps: bool = True, parent: QWidget | None = None) -> None:
@@ -287,6 +288,14 @@ class ClipboardCard(QFrame):
         center.addStretch(1)
         root.addLayout(center, 1)
 
+        self.paste_btn: IconButton | None = None
+        if item.kind != KIND_IMAGE:
+            self.paste_btn = IconButton("paste", 15, pal["muted"], 28, "pasteBtn", self)
+            self.paste_btn.setToolTip("Paste into active application")
+            self.paste_btn.clicked.connect(self._on_paste_clicked)
+            self.paste_btn.setVisible(False)
+            root.addWidget(self.paste_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+
         self.pin_btn = IconButton("pin", 15, pal["muted"], 28, "pinBtn", self)
         self.pin_btn.setToolTip("Pin item")
         self.pin_btn.clicked.connect(self._on_pin_clicked)
@@ -347,10 +356,14 @@ class ClipboardCard(QFrame):
     # ---------------------------------------------------------------- events
     def enterEvent(self, event) -> None:  # type: ignore[no-untyped-def]
         self.pin_btn.setVisible(True)
+        if self.paste_btn is not None:
+            self.paste_btn.setVisible(True)
         super().enterEvent(event)
 
     def leaveEvent(self, event) -> None:  # type: ignore[no-untyped-def]
         self.pin_btn.setVisible(bool(self.item.pinned))
+        if self.paste_btn is not None:
+            self.paste_btn.setVisible(False)
         super().leaveEvent(event)
 
     def mousePressEvent(self, event) -> None:  # type: ignore[no-untyped-def]
@@ -372,3 +385,6 @@ class ClipboardCard(QFrame):
 
     def _on_pin_clicked(self) -> None:
         self.pin_requested.emit(self.item)
+
+    def _on_paste_clicked(self) -> None:
+        self.paste_requested.emit(self.item)
