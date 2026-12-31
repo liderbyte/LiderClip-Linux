@@ -15,7 +15,7 @@ from PySide6.QtCore import (
     QVariantAnimation,
     Signal,
 )
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPixmap
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QAbstractButton,
     QFrame,
@@ -27,7 +27,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from core.models import KIND_IMAGE, ClipboardItem
+from core.detector import parse_hex_color
+from core.models import KIND_COLOR, KIND_IMAGE, ClipboardItem
 from ui import icons, theme
 
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
@@ -84,6 +85,25 @@ def rounded_image(path: str, width: int, height: int, radius: int = 8) -> QPixma
         _THUMB_CACHE.clear()
     _THUMB_CACHE[key] = out
     return out
+
+
+def color_swatch(value: str, size: int = 24) -> QPixmap:
+    """Rounded swatch of a hex color; falls back to the color icon."""
+    rgb = parse_hex_color(value)
+    if rgb is None:
+        return icons.icon_pixmap("droplet", size, theme.palette()["icon"], 2.0)
+    dpr = 2.0
+    phys = int(size * dpr)
+    pixmap = QPixmap(phys, phys)
+    pixmap.setDevicePixelRatio(dpr)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    painter.setPen(QPen(theme.parse_color(theme.palette()["btnBorder"]), 1.2))
+    painter.setBrush(QColor(*rgb))
+    painter.drawRoundedRect(QRectF(1, 1, size - 2, size - 2), 7, 7)
+    painter.end()
+    return pixmap
 
 
 def relative_time(timestamp: float, now: float | None = None) -> str:
@@ -248,9 +268,12 @@ class ClipboardCard(QFrame):
         self._icon_box.setFixedSize(52, 52)
         self._icon_box.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._icon_box.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self._icon_box.setPixmap(
-            icons.icon_pixmap(icons.KIND_ICONS.get(item.kind, "file-text"), 24, pal["icon"], 2.0)
-        )
+        if item.kind == KIND_COLOR:
+            self._icon_box.setPixmap(color_swatch(item.content, 24))
+        else:
+            self._icon_box.setPixmap(
+                icons.icon_pixmap(icons.KIND_ICONS.get(item.kind, "file-text"), 24, pal["icon"], 2.0)
+            )
         root.addWidget(self._icon_box, 0, Qt.AlignmentFlag.AlignVCenter)
 
         center = QVBoxLayout()

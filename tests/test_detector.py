@@ -3,7 +3,7 @@ import tempfile
 import unittest
 
 from core import detector
-from core.models import KIND_CODE, KIND_LINK, KIND_PATH, KIND_TEXT
+from core.models import KIND_CODE, KIND_COLOR, KIND_LINK, KIND_PATH, KIND_TEXT
 
 
 class DetectorTests(unittest.TestCase):
@@ -40,6 +40,20 @@ class DetectorTests(unittest.TestCase):
         ]
         for value in cases:
             self.assertEqual(detector.detect_kind(value), KIND_CODE, value)
+
+    def test_hex_colors(self):
+        for value in (
+            "#fff",
+            "#6C8DFF",
+            "#ff0088cc",
+            "#191C24\n#292D38",
+            "#f00, #0f0, #00f",
+        ):
+            self.assertEqual(detector.detect_kind(value), KIND_COLOR, value)
+        for value in ("#gggggg", "color #fff", "#12345", "#"):
+            self.assertNotEqual(detector.detect_kind(value), KIND_COLOR, value)
+        self.assertEqual(detector.parse_hex_color("#6C8DFF"), (0x6C, 0x8D, 0xFF, 255))
+        self.assertEqual(detector.parse_hex_color("#f0a"), (0xFF, 0x00, 0xAA, 255))
 
     def test_paths(self):
         with tempfile.TemporaryDirectory() as tmp:

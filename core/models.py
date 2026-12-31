@@ -9,16 +9,25 @@ KIND_LINK = "link"
 KIND_IMAGE = "image"
 KIND_CODE = "code"
 KIND_PATH = "path"
+KIND_COLOR = "color"
 
 KIND_LABELS: dict[str, str] = {
     KIND_TEXT: "Text",
     KIND_LINK: "Link",
     KIND_IMAGE: "Image",
     KIND_CODE: "Code",
+    KIND_COLOR: "Color",
     KIND_PATH: "File path",
 }
 
-ALL_KINDS: tuple[str, ...] = (KIND_TEXT, KIND_LINK, KIND_IMAGE, KIND_CODE, KIND_PATH)
+ALL_KINDS: tuple[str, ...] = (
+    KIND_TEXT,
+    KIND_LINK,
+    KIND_IMAGE,
+    KIND_CODE,
+    KIND_COLOR,
+    KIND_PATH,
+)
 
 
 @dataclass(slots=True)

@@ -5,7 +5,14 @@ from __future__ import annotations
 import os
 import re
 
-from core.models import KIND_CODE, KIND_IMAGE, KIND_LINK, KIND_PATH, KIND_TEXT
+from core.models import (
+    KIND_CODE,
+    KIND_COLOR,
+    KIND_IMAGE,
+    KIND_LINK,
+    KIND_PATH,
+    KIND_TEXT,
+)
 
 _URL_RE = re.compile(
     r"^(?:https?|ftp|ftps|ssh|git|file|mailto|tel|magnet|irc|ircs|sftp|smb|ws|wss)://\S+$"
@@ -19,6 +26,8 @@ _DOMAIN_RE = re.compile(
 )
 
 _PATH_LINE_RE = re.compile(r"^(?:~|\.{1,2})?/[^\0\n]+$|^[A-Za-z]:\\[^\0\n]+$")
+
+_HEX_COLOR_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
 
 
 _CODE_PATTERNS: tuple[re.Pattern[str], ...] = (
@@ -59,6 +68,33 @@ def looks_like_url(text: str) -> bool:
         return True
     # Bare domains such as "github.com/liderclip" or "t.me/liderclip".
     return bool(_DOMAIN_RE.match(value))
+
+
+def looks_like_hex_color(text: str) -> bool:
+    """True when the text is one hex color or a short list of hex colors."""
+    value = text.strip()
+    if not value:
+        return False
+    tokens = [token for token in re.split(r"[\s,;]+", value) if token]
+    if not tokens or len(tokens) > 50:
+        return False
+    return all(_HEX_COLOR_RE.match(token) for token in tokens)
+
+
+def parse_hex_color(text: str) -> tuple[int, int, int, int] | None:
+    """Return (r, g, b, a) for the first hex color in the text, or None."""
+    value = text.strip()
+    token = re.split(r"[\s,;]+", value)[0] if value else ""
+    if not _HEX_COLOR_RE.match(token):
+        return None
+    digits = token[1:]
+    if len(digits) in (3, 4):
+        digits = "".join(ch * 2 for ch in digits)
+    r = int(digits[0:2], 16)
+    g = int(digits[2:4], 16)
+    b = int(digits[4:6], 16)
+    a = int(digits[6:8], 16) if len(digits) == 8 else 255
+    return r, g, b, a
 
 
 def looks_like_path(text: str) -> bool:
@@ -118,6 +154,8 @@ def detect_kind(text: str) -> str:
         return KIND_TEXT
     if looks_like_url(text):
         return KIND_LINK
+    if looks_like_hex_color(text):
+        return KIND_COLOR
     if looks_like_code(text):
         return KIND_CODE
     if looks_like_path(text):

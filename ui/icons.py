@@ -111,6 +111,17 @@ def _file_text(p: QPainter) -> None:
     _polyline(p, (8.5, 19), (13, 19))
 
 
+def _droplet(p: QPainter) -> None:
+    path = QPainterPath()
+    path.moveTo(12, 3)
+    path.cubicTo(12, 3, 5.5, 10.5, 5.5, 14.5)
+    path.cubicTo(5.5, 18.1, 8.4, 21, 12, 21)
+    path.cubicTo(15.6, 21, 18.5, 18.1, 18.5, 14.5)
+    path.cubicTo(18.5, 10.5, 12, 3, 12, 3)
+    path.closeSubpath()
+    p.drawPath(path)
+
+
 def _image(p: QPainter) -> None:
     p.drawRoundedRect(QRectF(3, 4, 18, 16), 2.6, 2.6)
     p.setBrush(p.pen().color())
@@ -249,6 +260,7 @@ _DRAWERS = {
     "link": _link,
     "file-text": _file_text,
     "image": _image,
+    "droplet": _droplet,
     "code": _code,
     "folder": _folder,
     "clipboard": _clipboard,
@@ -270,6 +282,7 @@ KIND_ICONS = {
     "link": "link",
     "image": "image",
     "code": "code",
+    "color": "droplet",
     "path": "folder",
 }
 
