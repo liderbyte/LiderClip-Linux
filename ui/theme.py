@@ -47,7 +47,15 @@ _PALETTES: dict[str, dict[str, str]] = {
         "switchKnob": "#FFFFFF",
         "icon": "#E8E8EE",
         "shadow": "rgba(0, 0, 0, 190)",
+        "windowShadow": "rgba(0, 0, 0, 215)",
         "thumbBorder": "rgba(255, 255, 255, 0.10)",
+        "floatBg": "#1C1F28",
+        "floatHover": "#252935",
+        "floatPressed": "#161920",
+        "floatBorder": "#2E323E",
+        "floatHoverBorder": "#3A3F50",
+        "badgeBg": "rgba(59, 130, 246, 0.14)",
+        "badgeBorder": "rgba(59, 130, 246, 0.30)",
     },
     "amoled": {
         "accent": ACCENT,
@@ -81,7 +89,15 @@ _PALETTES: dict[str, dict[str, str]] = {
         "switchKnob": "#FFFFFF",
         "icon": "#EDEDF2",
         "shadow": "rgba(0, 0, 0, 220)",
+        "windowShadow": "rgba(0, 0, 0, 240)",
         "thumbBorder": "rgba(255, 255, 255, 0.10)",
+        "floatBg": "#191C24",
+        "floatHover": "#232734",
+        "floatPressed": "#12141B",
+        "floatBorder": "#292D38",
+        "floatHoverBorder": "#3A4052",
+        "badgeBg": "rgba(59, 130, 246, 0.16)",
+        "badgeBorder": "rgba(59, 130, 246, 0.32)",
     },
     "light": {
         "accent": "#0A7AFF",
@@ -115,7 +131,15 @@ _PALETTES: dict[str, dict[str, str]] = {
         "switchKnob": "#FFFFFF",
         "icon": "#2C2C2E",
         "shadow": "rgba(0, 0, 0, 70)",
+        "windowShadow": "rgba(0, 0, 0, 105)",
         "thumbBorder": "rgba(0, 0, 0, 0.10)",
+        "floatBg": "#FFFFFF",
+        "floatHover": "#F2F4F9",
+        "floatPressed": "#E8EBF2",
+        "floatBorder": "rgba(0, 0, 0, 0.10)",
+        "floatHoverBorder": "rgba(0, 0, 0, 0.18)",
+        "badgeBg": "rgba(10, 122, 255, 0.10)",
+        "badgeBorder": "rgba(10, 122, 255, 0.24)",
     },
 }
 
@@ -176,8 +200,8 @@ QFrame#panel {
 QFrame#divider { background-color: %(divider)s; border: none; }
 QLabel#title { font-size: 25px; font-weight: 700; color: %(text)s; letter-spacing: 0.2px; }
 QLabel#subtitle { font-size: 13px; color: %(muted)s; }
-QFrame#counterPill { background-color: %(pillBg)s; border: 1px solid %(cardBorder)s; border-radius: 24px; }
-QLabel#counterText { color: %(muted)s; font-size: 12px; }
+QFrame#counterPill { background-color: %(badgeBg)s; border: 1px solid %(badgeBorder)s; border-radius: 23px; }
+QLabel#counterText { color: %(muted)s; font-size: 12px; background: transparent; }
 QLabel#logoImage { background: transparent; }
 
 /* ---------- search ---------- */
@@ -249,8 +273,8 @@ QPushButton#pasteBtn {
 QPushButton#pasteBtn:hover { background-color: %(hoverBg)s; border: 1px solid %(accent)s; }
 QPushButton#pasteBtn:pressed { background-color: %(accentSoft)s; }
 QPushButton#categoryBtn {
-    background-color: %(pillBg)s;
-    border: 1px solid %(cardBorder)s;
+    background-color: %(floatBg)s;
+    border: 1px solid %(floatBorder)s;
     border-radius: 24px;
     padding: 0px 18px 0px 16px;
     color: %(text)s;
@@ -258,13 +282,17 @@ QPushButton#categoryBtn {
     font-weight: 600;
     text-align: left;
 }
-QPushButton#categoryBtn:hover { background-color: %(hoverBg)s; border: 1px solid %(cardHoverBorder)s; }
+QPushButton#categoryBtn:hover { background-color: %(floatHover)s; border: 1px solid %(floatHoverBorder)s; }
+QPushButton#categoryBtn:pressed { background-color: %(floatPressed)s; border: 1px solid %(floatBorder)s; }
+QPushButton#categoryBtn:focus { border: 1px solid %(accent)s; }
 QPushButton#gearBtn {
-    background-color: %(pillBg)s;
-    border: 1px solid %(cardBorder)s;
+    background-color: %(floatBg)s;
+    border: 1px solid %(floatBorder)s;
     border-radius: 25px;
 }
-QPushButton#gearBtn:hover { background-color: %(hoverBg)s; border: 1px solid %(cardHoverBorder)s; }
+QPushButton#gearBtn:hover { background-color: %(floatHover)s; border: 1px solid %(floatHoverBorder)s; }
+QPushButton#gearBtn:pressed { background-color: %(floatPressed)s; border: 1px solid %(floatBorder)s; }
+QPushButton#gearBtn:focus { border: 1px solid %(accent)s; }
 QPushButton#iconBtn { background: transparent; border: none; border-radius: 14px; }
 QPushButton#iconBtn:hover { background-color: %(hoverBg)s; }
 

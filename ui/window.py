@@ -49,8 +49,13 @@ logger = logging.getLogger("liderclip")
 
 PAGE_SIZE = 40
 _PANEL_WIDTH = 460
-_PANEL_HEIGHT = 850
-_SHADOW_MARGIN = 24
+_PANEL_HEIGHT = 920
+_SHADOW_X = 40
+_SHADOW_TOP = 18
+_SHADOW_BOTTOM = 50
+_FLOAT_HEIGHT = 50
+_FLOAT_INSET = 22
+_FLOAT_GAP = 12
 
 
 class _Bridge(QObject):
@@ -68,7 +73,8 @@ class CategoryButton(QPushButton):
         super().__init__(parent)
         self.setObjectName("categoryBtn")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setToolTip("Choose category")
         self.setFixedHeight(48)
         self.setFont(theme.font(14, QFont.Weight.DemiBold))
         self.setIconSize(QSize(18, 18))
@@ -144,7 +150,10 @@ class MainWindow(QWidget):
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setWindowTitle(APP_NAME)
-        self.setMinimumSize(_PANEL_WIDTH + 2 * _SHADOW_MARGIN, 520 + 2 * _SHADOW_MARGIN)
+        self.setMinimumSize(
+            _PANEL_WIDTH + 2 * _SHADOW_X,
+            520 + _SHADOW_TOP + _SHADOW_BOTTOM,
+        )
         self._apply_window_size()
         self._set_window_icon()
 
@@ -181,8 +190,26 @@ class MainWindow(QWidget):
         screen = QGuiApplication.primaryScreen()
         if screen is not None:
             available = screen.availableGeometry().height()
-            height = max(520, min(height, available - 80))
-        self.setFixedSize(_PANEL_WIDTH + 2 * _SHADOW_MARGIN, height + 2 * _SHADOW_MARGIN)
+            height = max(520, min(height, available - _SHADOW_TOP - _SHADOW_BOTTOM - 8))
+        self.setFixedSize(
+            _PANEL_WIDTH + 2 * _SHADOW_X,
+            height + _SHADOW_TOP + _SHADOW_BOTTOM,
+        )
+
+    def resizeEvent(self, event) -> None:  # type: ignore[no-untyped-def]
+        super().resizeEvent(event)
+        self._position_controls()
+
+    def _position_controls(self) -> None:
+        if not hasattr(self, "controls"):
+            return
+        geo = self.panel.geometry()
+        self.controls.setGeometry(
+            geo.x() + _FLOAT_INSET,
+            geo.y() + geo.height() - _FLOAT_INSET - _FLOAT_HEIGHT,
+            geo.width() - 2 * _FLOAT_INSET,
+            _FLOAT_HEIGHT,
+        )
 
     def _set_window_icon(self) -> None:
         path = ASSETS_DIR / "icons" / "liderclip-256.png"
@@ -196,20 +223,20 @@ class MainWindow(QWidget):
     def _build_ui(self) -> None:
         pal = theme.palette()
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(_SHADOW_MARGIN, _SHADOW_MARGIN, _SHADOW_MARGIN, _SHADOW_MARGIN)
+        outer.setContentsMargins(_SHADOW_X, _SHADOW_TOP, _SHADOW_X, _SHADOW_BOTTOM)
         outer.setSpacing(0)
 
         self.panel = QFrame(self)
         self.panel.setObjectName("panel")
         self._shadow = QGraphicsDropShadowEffect(self.panel)
-        self._shadow.setBlurRadius(46)
-        self._shadow.setOffset(0, 10)
-        self._shadow.setColor(theme.parse_color(pal["shadow"]))
+        self._shadow.setBlurRadius(56)
+        self._shadow.setOffset(0, 14)
+        self._shadow.setColor(theme.parse_color(pal["windowShadow"]))
         self.panel.setGraphicsEffect(self._shadow)
         outer.addWidget(self.panel)
 
         layout = QVBoxLayout(self.panel)
-        layout.setContentsMargins(22, 22, 22, 16)
+        layout.setContentsMargins(22, 22, 22, _FLOAT_INSET + _FLOAT_HEIGHT + _FLOAT_GAP)
         layout.setSpacing(14)
 
         # ------------------------------------------------------------- header
@@ -249,18 +276,21 @@ class MainWindow(QWidget):
 
         self.counter_pill = QFrame(header)
         self.counter_pill.setObjectName("counterPill")
+        self.counter_pill.setFixedHeight(46)
         pill = QHBoxLayout(self.counter_pill)
-        pill.setContentsMargins(10, 7, 14, 7)
-        pill.setSpacing(8)
+        pill.setContentsMargins(10, 0, 16, 0)
+        pill.setSpacing(9)
         self.counter_badge = QLabel(self.counter_pill)
-        self.counter_badge.setFixedSize(22, 22)
-        self.counter_badge.setPixmap(icons.check_badge(22, pal["accent"]))
-        pill.addWidget(self.counter_badge)
+        self.counter_badge.setFixedSize(26, 26)
+        self.counter_badge.setPixmap(icons.check_badge(26, pal["accent"]))
+        pill.addWidget(self.counter_badge, 0, Qt.AlignmentFlag.AlignVCenter)
         self.counter_text = QLabel(self.counter_pill)
         self.counter_text.setObjectName("counterText")
         self.counter_text.setTextFormat(Qt.TextFormat.RichText)
         self.counter_text.setFont(theme.font(12))
-        pill.addWidget(self.counter_text)
+        self.counter_text.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+        self.counter_text.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
+        pill.addWidget(self.counter_text, 0, Qt.AlignmentFlag.AlignVCenter)
         head.addWidget(self.counter_pill, 0, Qt.AlignmentFlag.AlignVCenter)
         layout.addWidget(header)
 
@@ -336,21 +366,33 @@ class MainWindow(QWidget):
         self.stack.addWidget(self.empty_widget)
         layout.addWidget(self.stack, 1)
 
-        # ------------------------------------------------------------- footer
-        footer = QWidget(self.panel)
-        foot = QHBoxLayout(footer)
+        # ------------------------------------------- floating bottom controls
+        # These float inside the bottom of the rounded panel, inside the window.
+        self.controls = QWidget(self)
+        self.controls.setObjectName("floatControls")
+        self.controls.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        foot = QHBoxLayout(self.controls)
         foot.setContentsMargins(0, 0, 0, 0)
-        foot.setSpacing(8)
-        self.category_btn = CategoryButton(footer)
+        foot.setSpacing(12)
+        self.category_btn = CategoryButton(self.controls)
         self.category_btn.set_category(None)
         self.category_btn.clicked.connect(self._show_category_menu)
         foot.addWidget(self.category_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         foot.addStretch(1)
-        self.gear_btn = IconButton("gear", 22, pal["icon"], 50, "gearBtn", footer)
+        self.gear_btn = IconButton("gear", 22, pal["icon"], _FLOAT_HEIGHT, "gearBtn", self.controls)
         self.gear_btn.setToolTip("Settings")
+        self.gear_btn.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.gear_btn.clicked.connect(self.open_settings)
         foot.addWidget(self.gear_btn, 0, Qt.AlignmentFlag.AlignVCenter)
-        layout.addWidget(footer)
+        self._float_shadow = QGraphicsDropShadowEffect(self.controls)
+        self._float_shadow.setBlurRadius(34)
+        self._float_shadow.setOffset(0, 10)
+        self._float_shadow.setColor(theme.parse_color(pal["shadow"]))
+        self.controls.setGraphicsEffect(self._float_shadow)
+        self.controls.raise_()
+        self._position_controls()
+        self.setTabOrder(self.search_input, self.category_btn)
+        self.setTabOrder(self.category_btn, self.gear_btn)
 
         # Toast notice (hidden by default)
         self.notice = QLabel(self.panel)
@@ -621,6 +663,7 @@ class MainWindow(QWidget):
     def _update_counter(self) -> None:
         pal = theme.palette()
         total = self.db.count()
+        self.counter_badge.setPixmap(icons.check_badge(26, pal["accent"]))
         self.counter_text.setText(
             f'<span style="color:{pal["text"]}; font-weight:600; font-size:13px;">{total} History</span><br>'
             f'<span style="color:{pal["muted"]}; font-size:11px;">was saved</span>'
@@ -809,7 +852,7 @@ class MainWindow(QWidget):
         self.notice.setFixedWidth(min(self.panel.width() - 48, 380))
         self.notice.adjustSize()
         x = max(16, (self.panel.width() - self.notice.width()) // 2)
-        y = self.panel.height() - self.notice.height() - 84
+        y = self.panel.height() - self.notice.height() - (_FLOAT_INSET + _FLOAT_HEIGHT + _FLOAT_GAP)
         self.notice.move(x, y)
         self.notice.show()
         self.notice.raise_()
@@ -843,6 +886,7 @@ class MainWindow(QWidget):
             if app is not None:
                 theme.apply_theme(app, self.settings.theme)
             self._restyle_chrome()
+            self._apply_window_size()
         self.db.purge_older_than(self.settings.auto_clear_days)
         self.db.trim(self.settings.max_items)
         if not initial:
@@ -851,7 +895,8 @@ class MainWindow(QWidget):
 
     def _restyle_chrome(self) -> None:
         pal = theme.palette()
-        self._shadow.setColor(theme.parse_color(pal["shadow"]))
+        self._shadow.setColor(theme.parse_color(pal["windowShadow"]))
+        self._float_shadow.setColor(theme.parse_color(pal["shadow"]))
         self.search_icon.setPixmap(icons.icon_pixmap("search", 17, pal["muted"], 2.0))
         self.search_icon.adjustSize()
         self.clear_btn.set_icon("x", pal["muted"])

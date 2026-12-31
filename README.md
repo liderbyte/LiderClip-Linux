@@ -226,7 +226,7 @@ services/
   paste.py               Session detection and paste backends (xdotool / wtype / dotool / ydotool / kdotool)
   single_instance.py     Single instance communication (Linux abstract socket)
 ui/
-  window.py              Main window (header, search, cards list, categories, footer)
+  window.py              Main window (header, search, cards list, floating bottom controls)
   settings_dialog.py     Settings window
   widgets.py             Clipboard card, toggle switch, icon button, elided label
   icons.py               Lucide-style vector icons drawn with QPainter
