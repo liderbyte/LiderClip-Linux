@@ -111,6 +111,28 @@ def _file_text(p: QPainter) -> None:
     _polyline(p, (8.5, 19), (13, 19))
 
 
+def _mail(p: QPainter) -> None:
+    p.drawRoundedRect(QRectF(3, 5, 18, 14), 2.6, 2.6)
+    _polyline(p, (3.5, 7.5), (12, 13.5), (20.5, 7.5))
+
+
+def _phone(p: QPainter) -> None:
+    path = QPainterPath()
+    path.moveTo(6.4, 3.2)
+    path.lineTo(9.4, 3.2)
+    path.lineTo(10.9, 7.4)
+    path.lineTo(8.7, 9.0)
+    path.cubicTo(9.8, 11.6, 12.4, 14.2, 15.0, 15.3)
+    path.lineTo(16.6, 13.1)
+    path.lineTo(20.8, 14.6)
+    path.lineTo(20.8, 17.6)
+    path.cubicTo(20.8, 19.3, 19.5, 20.7, 17.8, 20.7)
+    path.cubicTo(9.8, 20.7, 3.3, 14.2, 3.3, 6.2)
+    path.cubicTo(3.3, 4.5, 4.7, 3.2, 6.4, 3.2)
+    path.closeSubpath()
+    p.drawPath(path)
+
+
 def _droplet(p: QPainter) -> None:
     path = QPainterPath()
     path.moveTo(12, 3)
@@ -261,6 +283,8 @@ _DRAWERS = {
     "file-text": _file_text,
     "image": _image,
     "droplet": _droplet,
+    "mail": _mail,
+    "phone": _phone,
     "code": _code,
     "folder": _folder,
     "clipboard": _clipboard,
@@ -283,6 +307,8 @@ KIND_ICONS = {
     "image": "image",
     "code": "code",
     "color": "droplet",
+    "number": "phone",
+    "mail": "mail",
     "path": "folder",
 }
 

@@ -36,7 +36,7 @@
 - Configurable maximum history size.
 
 **Clipboard types**
-Plain text · URLs and links · images · code snippets · hex colors · file paths. Each type has its own icon and can be filtered with the category selector.
+Plain text · URLs and links · images · code snippets · colors (hex, color names, rgb/rgba, hsl/hsla, hsv) · phone numbers · email addresses · file paths. Each type has its own icon and can be filtered with the category selector.
 
 **Cards**
 Every card shows a preview, a type icon, the type label, an optional timestamp, a pin button, a paste button and a copy button. Click the copy button (or double-click the card) to put the content back on the system clipboard. Hover a text card to see the pin and paste buttons. Click **Paste** to put the exact item text on the clipboard, hide LiderClip, return focus to the previous application and send `Ctrl+V` there. If no usable paste backend exists, or the backend fails, LiderClip keeps the text on the clipboard and shows a clear manual-paste message instead of claiming success. The paste button is not shown for image cards. Rounded, minimal, dark design with a subtle blue accent (AMOLED Black is the default theme).
@@ -215,7 +215,7 @@ LiderClip stores everything locally:
 main.py                  Application entry point (CLI, tray, single instance, wiring)
 core/
   clipboard.py           Clipboard backends (X11/xclip, Wayland/wl-clipboard, Qt fallback) + async monitor
-  detector.py            Content classification (text, link, code, color, file path)
+  detector.py            Content classification (text, link, code, color, number, mail, file path)
   models.py              Shared data model
 database/
   database.py            SQLite storage, FTS5 search, dedupe, trimming, corruption recovery

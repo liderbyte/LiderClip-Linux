@@ -3,7 +3,15 @@ import tempfile
 import unittest
 
 from core import detector
-from core.models import KIND_CODE, KIND_COLOR, KIND_LINK, KIND_PATH, KIND_TEXT
+from core.models import (
+    KIND_CODE,
+    KIND_COLOR,
+    KIND_LINK,
+    KIND_MAIL,
+    KIND_NUMBER,
+    KIND_PATH,
+    KIND_TEXT,
+)
 
 
 class DetectorTests(unittest.TestCase):
@@ -52,8 +60,46 @@ class DetectorTests(unittest.TestCase):
             self.assertEqual(detector.detect_kind(value), KIND_COLOR, value)
         for value in ("#gggggg", "color #fff", "#12345", "#"):
             self.assertNotEqual(detector.detect_kind(value), KIND_COLOR, value)
-        self.assertEqual(detector.parse_hex_color("#6C8DFF"), (0x6C, 0x8D, 0xFF, 255))
-        self.assertEqual(detector.parse_hex_color("#f0a"), (0xFF, 0x00, 0xAA, 255))
+        self.assertEqual(detector.parse_color("#6C8DFF"), (0x6C, 0x8D, 0xFF, 255))
+        self.assertEqual(detector.parse_color("#f0a"), (0xFF, 0x00, 0xAA, 255))
+
+    def test_color_names_and_functions(self):
+        self.assertEqual(detector.parse_color("red"), (255, 0, 0, 255))
+        self.assertEqual(detector.parse_color("CornflowerBlue"), (0x64, 0x95, 0xED, 255))
+        self.assertEqual(detector.parse_color("rgb(108, 141, 255)"), (108, 141, 255, 255))
+        self.assertEqual(detector.parse_color("rgba(0, 0, 0, 0.5)"), (0, 0, 0, 128))
+        self.assertEqual(detector.parse_color("rgb(100%, 0%, 0%)"), (255, 0, 0, 255))
+        self.assertEqual(detector.parse_color("hsl(0, 100%, 50%)"), (255, 0, 0, 255))
+        self.assertEqual(detector.parse_color("hsla(120, 100%, 25%, 1)"), (0, 128, 0, 255))
+        self.assertEqual(detector.parse_color("hsv(0, 100%, 100%)"), (255, 0, 0, 255))
+        self.assertIsNone(detector.parse_color("notacolor"))
+        self.assertIsNone(detector.parse_color("rgb(300, 0, 0)"))
+        for value in ("red", "#6C8DFF", "rgb(108, 141, 255)", "rgba(0,0,0,.5)", "hsl(210, 100%, 50%)", "red\nblue"):
+            self.assertEqual(detector.detect_kind(value), KIND_COLOR, value)
+        self.assertEqual(detector.detect_kind("red apple"), KIND_TEXT)
+
+    def test_phone_numbers(self):
+        for value in (
+            "+1 (555) 123-4567",
+            "555-123-4567",
+            "+212 6 12 34 56 78",
+            "01012345678",
+        ):
+            self.assertEqual(detector.detect_kind(value), KIND_NUMBER, value)
+        for value in ("12345", "2024-05-01", "555-123-4567-8901-1234", "order 1234567"):
+            self.assertNotEqual(detector.detect_kind(value), KIND_NUMBER, value)
+
+    def test_emails(self):
+        for value in (
+            "user@gmail.com",
+            "name.surname@outlook.com",
+            "user+tag@icloud.com",
+            "User <user@example.org>",
+            "a@b.co\nc@d.io",
+        ):
+            self.assertEqual(detector.detect_kind(value), KIND_MAIL, value)
+        for value in ("mail me at user@gmail.com", "user@", "@gmail.com", "a b"):
+            self.assertNotEqual(detector.detect_kind(value), KIND_MAIL, value)
 
     def test_paths(self):
         with tempfile.TemporaryDirectory() as tmp:

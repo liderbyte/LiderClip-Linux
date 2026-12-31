@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from core.detector import parse_hex_color
+from core.detector import first_color
 from core.models import KIND_COLOR, KIND_IMAGE, ClipboardItem
 from ui import icons, theme
 
@@ -89,7 +89,7 @@ def rounded_image(path: str, width: int, height: int, radius: int = 8) -> QPixma
 
 def color_swatch(value: str, size: int = 24) -> QPixmap:
     """Rounded swatch of a hex color; falls back to the color icon."""
-    rgb = parse_hex_color(value)
+    rgb = first_color(value)
     if rgb is None:
         return icons.icon_pixmap("droplet", size, theme.palette()["icon"], 2.0)
     dpr = 2.0

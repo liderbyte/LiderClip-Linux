@@ -10,6 +10,8 @@ KIND_IMAGE = "image"
 KIND_CODE = "code"
 KIND_PATH = "path"
 KIND_COLOR = "color"
+KIND_NUMBER = "number"
+KIND_MAIL = "mail"
 
 KIND_LABELS: dict[str, str] = {
     KIND_TEXT: "Text",
@@ -17,6 +19,8 @@ KIND_LABELS: dict[str, str] = {
     KIND_IMAGE: "Image",
     KIND_CODE: "Code",
     KIND_COLOR: "Color",
+    KIND_NUMBER: "Number",
+    KIND_MAIL: "Mails",
     KIND_PATH: "File path",
 }
 
@@ -26,6 +30,8 @@ ALL_KINDS: tuple[str, ...] = (
     KIND_IMAGE,
     KIND_CODE,
     KIND_COLOR,
+    KIND_NUMBER,
+    KIND_MAIL,
     KIND_PATH,
 )
 
