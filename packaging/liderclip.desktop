@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=LiderClip
+GenericName=Clipboard Manager
+Comment=Your Clipboard. Your Privacy. Fast local clipboard manager for Linux
+Exec=liderclip
+Icon=liderclip
+Terminal=false
+Categories=Utility;
+Keywords=clipboard;history;paste;manager;privacy;
+StartupNotify=false
+StartupWMClass=LiderClip

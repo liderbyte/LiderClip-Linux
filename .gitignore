@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Environments and builds
+.venv/
+venv/
+build/
+dist/
+*.deb
+*.AppImage
+
+# Editor and OS files
+.idea/
+.vscode/
+*.swp
+.DS_Store
